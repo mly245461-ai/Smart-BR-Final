@@ -1,9 +1,6 @@
 
 import 'package:flutter/material.dart';
 
-import '../models/reading.dart';
-import '../services/mqtt_service.dart';
-
 class AppShell extends StatefulWidget {
   const AppShell({super.key});
 
@@ -12,288 +9,270 @@ class AppShell extends StatefulWidget {
 }
 
 class _AppShellState extends State<AppShell> {
-  final mqtt = MqttService();
+  int selectedIndex = 0;
 
-  final hostController = TextEditingController(
-    text: 'test.mosquitto.org',
-  );
-
-  final topicController = TextEditingController(
-    text: 'smartbr/readings',
-  );
-
-  final readings = <Reading>[];
-
-  int tab = 0;
-  bool connected = false;
-  bool connecting = false;
-
-  @override
-  void dispose() {
-    mqtt.disconnect();
-    hostController.dispose();
-    topicController.dispose();
-    super.dispose();
-  }
-
-  Future<void> toggleConnection() async {
-    if (connected || connecting) {
-      mqtt.disconnect();
-
-      setState(() {
-        connected = false;
-        connecting = false;
-      });
-      return;
-    }
-
-    setState(() => connecting = true);
-
-    await mqtt.connect(
-      host: hostController.text.trim(),
-      port: 1883,
-      topic: topicController.text.trim(),
-      onStatus: (value) {
-        if (mounted) {
-          setState(() {
-            connected = value;
-            connecting = false;
-          });
-        }
-      },
-      onReading: (reading) {
-        if (mounted) {
-          setState(() => readings.insert(0, reading));
-        }
-      },
-    );
-
-    if (mounted && !connected) {
-      setState(() => connecting = false);
-    }
-  }
+  final List<String> titles = [
+    'Smart-BR',
+    'Alerts',
+    'History',
+    'AI Assistant',
+    'Profile',
+  ];
 
   @override
   Widget build(BuildContext context) {
-    final latest = readings.isEmpty ? null : readings.first;
-
     final pages = [
-      dashboard(latest),
-      simplePage(
-        'التنبيهات',
-        'ستظهر التنبيهات عند وصول قراءات تحتاج إلى المتابعة.',
-        Icons.notifications_active_outlined,
+      const HomePage(),
+      const SimplePage(
+        icon: Icons.notifications_active_outlined,
+        title: 'Alerts',
+        subtitle: 'Your health alerts will appear here.',
       ),
-      simplePage(
-        'السجل',
-        readings.isEmpty
-            ? 'لا توجد قراءات بعد.'
-            : readings.map((r) =>
-                'اليسار: ${r.left.toStringAsFixed(1)}°C\n'
-                'اليمين: ${r.right.toStringAsFixed(1)}°C\n'
-                'فرق الحرارة: ${r.difference.toStringAsFixed(2)}°C'
-              ).join('\n\n'),
-        Icons.history,
+      const SimplePage(
+        icon: Icons.history,
+        title: 'Monitoring History',
+        subtitle: 'Your previous readings will appear here.',
       ),
-      simplePage(
-        'ملفي الشخصي',
-        'Smart-BR\nنظام متابعة التغيرات الحرارية.\n'
-        'هذا التطبيق ليس أداة تشخيص طبي.',
-        Icons.person_outline,
+      const SimplePage(
+        icon: Icons.smart_toy_outlined,
+        title: 'Personal AI Assistant',
+        subtitle: 'Your personal health assistant.',
+      ),
+      const SimplePage(
+        icon: Icons.person_outline,
+        title: 'My Profile',
+        subtitle: 'Manage your personal information.',
       ),
     ];
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text(
-          'Smart-BR',
-          style: TextStyle(fontWeight: FontWeight.bold),
+        title: Text(
+          titles[selectedIndex],
+          style: const TextStyle(fontWeight: FontWeight.bold),
         ),
-        centerTitle: true,
-        backgroundColor: const Color(0xFFFFE3F0),
-        foregroundColor: const Color(0xFF81245C),
+        backgroundColor: Colors.white,
+        foregroundColor: const Color(0xFF9B276B),
+        elevation: 0,
       ),
-      body: pages[tab],
+      body: pages[selectedIndex],
       bottomNavigationBar: NavigationBar(
-        selectedIndex: tab,
-        onDestinationSelected: (value) {
-          setState(() => tab = value);
+        selectedIndex: selectedIndex,
+        onDestinationSelected: (index) {
+          setState(() {
+            selectedIndex = index;
+          });
         },
         destinations: const [
           NavigationDestination(
             icon: Icon(Icons.home_outlined),
-            label: 'الرئيسية',
+            selectedIcon: Icon(Icons.home),
+            label: 'Home',
           ),
           NavigationDestination(
             icon: Icon(Icons.notifications_outlined),
-            label: 'التنبيهات',
+            label: 'Alerts',
           ),
           NavigationDestination(
             icon: Icon(Icons.history),
-            label: 'السجل',
+            label: 'History',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.smart_toy_outlined),
+            label: 'AI',
           ),
           NavigationDestination(
             icon: Icon(Icons.person_outline),
-            label: 'ملفي',
+            label: 'Profile',
           ),
         ],
       ),
     );
   }
+}
 
-  Widget dashboard(Reading? latest) {
-    return ListView(
-      padding: const EdgeInsets.all(18),
-      children: [
-        Container(
-          padding: const EdgeInsets.all(22),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(22),
-            gradient: const LinearGradient(
-              colors: [
-                Color(0xFFFFD9EA),
-                Color(0xFFFFF0F6),
+class HomePage extends StatelessWidget {
+  const HomePage({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return SingleChildScrollView(
+      padding: const EdgeInsets.all(20),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            'Welcome to Smart-BR',
+            style: TextStyle(
+              fontSize: 25,
+              fontWeight: FontWeight.bold,
+              color: Color(0xFF9B276B),
+            ),
+          ),
+          const SizedBox(height: 8),
+          const Text(
+            'Your personal breast health monitoring system.',
+            style: TextStyle(color: Colors.black54),
+          ),
+          const SizedBox(height: 25),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(20),
+            decoration: BoxDecoration(
+              color: const Color(0xFFF9E2EF),
+              borderRadius: BorderRadius.circular(20),
+            ),
+            child: const Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Icon(
+                  Icons.favorite,
+                  color: Color(0xFFB83280),
+                  size: 35,
+                ),
+                SizedBox(height: 12),
+                Text(
+                  'Monitoring Dashboard',
+                  style: TextStyle(
+                    fontSize: 20,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                SizedBox(height: 8),
+                Text('Connect your Smart-BR device to view readings.'),
               ],
             ),
           ),
-          child: const Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+          const SizedBox(height: 20),
+          const Row(
             children: [
-              Text(
-                'Smart-BR',
-                style: TextStyle(
-                  fontSize: 28,
-                  fontWeight: FontWeight.bold,
-                  color: Color(0xFF81245C),
+              Expanded(
+                child: ReadingCard(
+                  title: 'Right Side',
+                  value: '-- °C',
+                  icon: Icons.thermostat,
                 ),
               ),
-              SizedBox(height: 8),
-              Text('Smart Breast Temperature Monitoring'),
-              SizedBox(height: 12),
-              Icon(
-                Icons.favorite,
-                size: 35,
-                color: Color(0xFFB83280),
+              SizedBox(width: 12),
+              Expanded(
+                child: ReadingCard(
+                  title: 'Left Side',
+                  value: '-- °C',
+                  icon: Icons.thermostat,
+                ),
               ),
             ],
           ),
-        ),
-        const SizedBox(height: 18),
-        infoCard(
-          'حالة الاتصال',
-          connected ? 'متصل عبر MQTT' :
-          connecting ? 'جاري الاتصال...' : 'غير متصل',
-          connected ? Icons.wifi : Icons.wifi_off,
-        ),
-        infoCard(
-          'درجة حرارة الجانب الأيسر',
-          latest == null ? '-- °C' :
-          '${latest.left.toStringAsFixed(2)} °C',
-          Icons.thermostat,
-        ),
-        infoCard(
-          'درجة حرارة الجانب الأيمن',
-          latest == null ? '-- °C' :
-          '${latest.right.toStringAsFixed(2)} °C',
-          Icons.thermostat,
-        ),
-        infoCard(
-          'فرق الحرارة ΔT',
-          latest == null ? '-- °C' :
-          '${latest.difference.toStringAsFixed(2)} °C',
-          Icons.compare_arrows,
-        ),
-        const SizedBox(height: 18),
-        const Text(
-          'إعداد اتصال الإنترنت',
-          style: TextStyle(
-            fontSize: 18,
-            fontWeight: FontWeight.bold,
+          const SizedBox(height: 15),
+          const ReadingCard(
+            title: 'Temperature Difference',
+            value: '-- °C',
+            icon: Icons.compare_arrows,
           ),
-        ),
-        const SizedBox(height: 10),
-        TextField(
-          controller: hostController,
-          decoration: const InputDecoration(
-            labelText: 'MQTT Broker',
-            border: OutlineInputBorder(),
+          const SizedBox(height: 15),
+          const ReadingCard(
+            title: 'Battery Status',
+            value: '-- %',
+            icon: Icons.battery_charging_full,
           ),
-        ),
-        const SizedBox(height: 10),
-        TextField(
-          controller: topicController,
-          decoration: const InputDecoration(
-            labelText: 'MQTT Topic',
-            border: OutlineInputBorder(),
+          const SizedBox(height: 20),
+          const Text(
+            'Important',
+            style: TextStyle(
+              fontSize: 18,
+              fontWeight: FontWeight.bold,
+            ),
           ),
-        ),
-        const SizedBox(height: 14),
-        FilledButton.icon(
-          onPressed: connecting ? null : toggleConnection,
-          icon: Icon(connected ? Icons.link_off : Icons.wifi),
-          label: Text(
-            connected ? 'قطع الاتصال' :
-            connecting ? 'جاري الاتصال...' : 'اتصال عبر Wi-Fi',
+          const SizedBox(height: 8),
+          const Text(
+            'Smart-BR is an experimental monitoring system. '
+            'It does not diagnose breast cancer or replace medical screening.',
+            style: TextStyle(color: Colors.black54),
           ),
-          style: FilledButton.styleFrom(
-            backgroundColor: const Color(0xFFB83280),
-            padding: const EdgeInsets.all(16),
-          ),
-        ),
-        const SizedBox(height: 15),
-        const Text(
-          'تنبيه: النظام مخصص للمتابعة الحرارية '
-          'ولا يقدم تشخيصاً طبياً.',
-          style: TextStyle(color: Colors.black54),
-        ),
-      ],
+        ],
+      ),
     );
   }
+}
 
-  Widget infoCard(String title, String value, IconData icon) {
-    return Card(
-      margin: const EdgeInsets.only(bottom: 10),
-      color: const Color(0xFFFFF0F6),
-      child: ListTile(
-        leading: Icon(
-          icon,
-          color: const Color(0xFF81245C),
-          size: 30,
-        ),
-        title: Text(title),
-        subtitle: Text(
-          value,
-          style: const TextStyle(fontSize: 16),
+class ReadingCard extends StatelessWidget {
+  final String title;
+  final String value;
+  final IconData icon;
+
+  const ReadingCard({
+    super.key,
+    required this.title,
+    required this.value,
+    required this.icon,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: const Color(0xFFF0D5E5)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(icon, color: const Color(0xFFB83280), size: 28),
+          const SizedBox(height: 12),
+          Text(title, style: const TextStyle(color: Colors.black54)),
+          const SizedBox(height: 8),
+          Text(
+            value,
+            style: const TextStyle(
+              fontSize: 21,
+              fontWeight: FontWeight.bold,
+              color: Color(0xFF9B276B),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class SimplePage extends StatelessWidget {
+  final IconData icon;
+  final String title;
+  final String subtitle;
+
+  const SimplePage({
+    super.key,
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(25),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(icon, size: 65, color: const Color(0xFFB83280)),
+            const SizedBox(height: 18),
+            Text(
+              title,
+              style: const TextStyle(
+                fontSize: 23,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+            const SizedBox(height: 10),
+            Text(subtitle, textAlign: TextAlign.center),
+          ],
         ),
       ),
     );
   }
-
-  Widget simplePage(String title, String body, IconData icon) {
-    return ListView(
-      padding: const EdgeInsets.all(22),
-      children: [
-        Icon(icon, size: 55, color: const Color(0xFFB83280)),
-        const SizedBox(height: 15),
-        Text(
-          title,
-          style: const TextStyle(
-            fontSize: 24,
-            fontWeight: FontWeight.bold,
-          ),
-        ),
-        const SizedBox(height: 15),
-        Card(
-          color: const Color(0xFFFFF0F6),
-          child: Padding(
-            padding: const EdgeInsets.all(18),
-            child: Text(
-              body,
-              style: const TextStyle(fontSize: 16, height: 1.7),
-            ),
-          ),
-        ),
-      ],
-    );
-  }
 }
+
+          
