@@ -1,6 +1,5 @@
 
 import 'package:flutter/material.dart';
-
 import 'screens/app_shell.dart';
 
 void main() {
@@ -22,11 +21,6 @@ class SmartBRApp extends StatelessWidget {
           seedColor: const Color(0xFFB83280),
         ),
         scaffoldBackgroundColor: const Color(0xFFFFF7FB),
-        appBarTheme: const AppBarTheme(
-          backgroundColor: Color(0xFFFFE3F0),
-          foregroundColor: Color(0xFF81245C),
-          centerTitle: true,
-        ),
       ),
       home: const AppShell(),
     );
