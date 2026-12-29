@@ -1,4 +1,3 @@
-
 import 'dart:convert';
 
 import 'package:mqtt_client/mqtt_client.dart';
@@ -7,20 +6,21 @@ import 'package:mqtt_client/mqtt_server_client.dart';
 import '../models/reading.dart';
 
 class MqttService {
+  static const String host = 'test.mosquitto.org';
+  static const int port = 1883;
+  static const String topic = 'smartbr/readings';
+
   MqttServerClient? _client;
+
+  Function(Reading)? onReading;
+  Function(String)? onStatus;
 
   bool get isConnected =>
       _client?.connectionStatus?.state ==
       MqttConnectionState.connected;
 
-  Future<void> connect({
-    required String host,
-    required int port,
-    required String topic,
-    required void Function(Reading) onReading,
-    required void Function(bool) onStatus,
-  }) async {
-    disconnect();
+  Future<void> connect() async {
+    onStatus?.call('Connecting...');
 
     final client = MqttServerClient.withPort(
       host,
@@ -34,88 +34,73 @@ class MqttService {
     client.keepAlivePeriod = 30;
     client.autoReconnect = true;
 
-    client.onConnected = () => onStatus(true);
-    client.onDisconnected = () => onStatus(false);
+    client.onConnected = () {
+      onStatus?.call('Connected');
+      client.subscribe(topic, MqttQos.atLeastOnce);
+    };
+
+    client.onDisconnected = () {
+      onStatus?.call('Disconnected');
+    };
+
+    client.onAutoReconnect = () {
+      onStatus?.call('Reconnecting...');
+    };
+
+    client.onAutoReconnected = () {
+      onStatus?.call('Connected again');
+      client.subscribe(topic, MqttQos.atLeastOnce);
+    };
 
     client.connectionMessage = MqttConnectMessage()
-        .withClientIdentifier(
-          'smartbr_${DateTime.now().millisecondsSinceEpoch}',
-        )
-        .startClean()
-        .withWillQos(MqttQos.atLeastOnce);
+        .withClientIdentifier('SmartBR')
+        .startClean();
 
     try {
       await client.connect();
 
       if (client.connectionStatus?.state !=
           MqttConnectionState.connected) {
-        onStatus(false);
+        onStatus?.call('Connection failed');
         client.disconnect();
         return;
       }
 
-      onStatus(true);
+      client.updates?.listen((messages) {
+        for (final message in messages) {
+          final received = message.payload;
 
-      client.subscribe(topic, MqttQos.atLeastOnce);
+          if (received is MqttPublishMessage) {
+            final payload = MqttPublishPayload.bytesToStringAsString(
+              received.payload.message,
+            );
 
-      client.updates?.listen((events) {
-        for (final event in events) {
-          if (event.payload is! MqttPublishMessage) continue;
-
-          final message = event.payload as MqttPublishMessage;
-
-          final payload =
-              MqttPublishPayload.bytesToStringAsString(
-            message.payload.message,
-          );
-
-          try {
-            final decoded = jsonDecode(payload);
-
-            if (decoded is Map<String, dynamic>) {
-              onReading(Reading.fromJson(decoded));
-            } else if (decoded is List && decoded.length >= 2) {
-              onReading(
-                Reading(
-                  time: DateTime.now(),
-                  left: _number(decoded[0]),
-                  right: _number(decoded[1]),
-                ),
-              );
-            }
-          } catch (_) {
-            final values = payload.split(',');
-
-            if (values.length >= 2) {
-              final left = double.tryParse(values[0].trim());
-              final right = double.tryParse(values[1].trim());
-
-              if (left != null && right != null) {
-                onReading(
-                  Reading(
-                    time: DateTime.now(),
-                    left: left,
-                    right: right,
-                  ),
-                );
-              }
-            }
+            _handleMessage(payload);
           }
         }
       });
-    } catch (error) {
-      onStatus(false);
+    } catch (e) {
+      onStatus?.call('Connection error: $e');
       client.disconnect();
     }
   }
 
-  double _number(dynamic value) {
-    if (value is num) return value.toDouble();
-    return double.tryParse(value.toString()) ?? 0;
+  void _handleMessage(String payload) {
+    try {
+      final decoded = jsonDecode(payload);
+
+      if (decoded is Map<String, dynamic>) {
+        final reading = Reading.fromJson(decoded);
+        onReading?.call(reading);
+      }
+    } catch (e) {
+      onStatus?.call('Invalid data received');
+    }
   }
 
   void disconnect() {
     _client?.disconnect();
     _client = null;
+    onStatus?.call('Disconnected');
   }
 }
